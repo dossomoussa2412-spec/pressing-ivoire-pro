@@ -36,6 +36,7 @@ export default function CommandeDetailPage() {
 
   const [order, setOrder] = useState<any | null>(null);
   const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [settings, setSettings] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,9 +54,10 @@ export default function CommandeDetailPage() {
   const fetchOrder = async () => {
     try {
       setLoading(true);
-      const [orderRes, meRes] = await Promise.all([
+      const [orderRes, meRes, settingsRes] = await Promise.all([
         fetch(`/api/orders/${orderId}`),
         fetch("/api/auth/me"),
+        fetch("/api/settings"),
       ]);
 
       if (!orderRes.ok) throw new Error("Ticket introuvable");
@@ -66,6 +68,11 @@ export default function CommandeDetailPage() {
       if (meRes.ok) {
         const meData = await meRes.json();
         setCurrentUser(meData.user);
+      }
+
+      if (settingsRes.ok) {
+        const sData = await settingsRes.json();
+        setSettings(sData);
       }
     } catch (err: any) {
       setError(err.message || "Erreur de chargement");
@@ -550,10 +557,25 @@ export default function CommandeDetailPage() {
         <div className="hidden print:block print-area max-w-[80mm] mx-auto text-black font-mono text-[11px] leading-tight">
           {/* En-tête Pressing */}
           <div className="text-center pb-3 border-b border-black">
-            <h2 className="text-sm font-black uppercase">PRESSING ÉLÉGANCE CI</h2>
-            <p className="text-[10px]">Nettoyage à sec & Blanchisserie Haute Qualité</p>
-            <p className="text-[10px]">Cocody Angré 8ème Tranche, Abidjan</p>
-            <p className="text-[10px]">Tél : +225 07 00 11 22 33 / 05 05 44 55 66</p>
+            {settings?.logoUrl && (
+              <img
+                src={settings.logoUrl}
+                alt="Logo Pressing"
+                className="w-14 h-14 mx-auto mb-1.5 object-contain"
+              />
+            )}
+            <h2 className="text-sm font-black uppercase">
+              {settings?.name || "PRESSING ÉLÉGANCE CI"}
+            </h2>
+            <p className="text-[10px]">{settings?.slogan || "Nettoyage à sec & Blanchisserie Haute Qualité"}</p>
+            <p className="text-[10px]">
+              {settings?.address || "Cocody Angré 8ème Tranche, Abidjan"}
+              {settings?.city ? `, ${settings.city}` : ""}
+            </p>
+            <p className="text-[10px]">
+              Tél : {settings?.phone || "+225 07 00 11 22 33"}
+              {settings?.altPhone ? ` / ${settings.altPhone}` : ""}
+            </p>
           </div>
 
           {/* Infos Ticket */}
@@ -623,10 +645,18 @@ export default function CommandeDetailPage() {
           {/* Conditions & Règlementation Abidjan */}
           <div className="py-3 text-[9px] text-center leading-normal space-y-1">
             <p className="font-bold uppercase">Conditions de garde & retrait :</p>
-            <p>1. Délai de garde maximal : 30 jours à compter de la date de retrait estimée.</p>
-            <p>2. Tout vêtement non réclamé après 60 jours sera cédé à des œuvres sociales.</p>
-            <p>3. Veuillez vérifier vos vêtements lors de la remise. Aucune réclamation après sortie.</p>
-            <p className="font-bold pt-1">Merci de votre confiance ! • Ivoire Pressing Pro</p>
+            {settings?.ticketFooter ? (
+              <p className="whitespace-pre-line">{settings.ticketFooter}</p>
+            ) : (
+              <>
+                <p>1. Délai de garde maximal : 30 jours à compter de la date de retrait estimée.</p>
+                <p>2. Tout vêtement non réclamé après 60 jours sera cédé à des œuvres sociales.</p>
+                <p>3. Veuillez vérifier vos vêtements lors de la remise. Aucune réclamation après sortie.</p>
+              </>
+            )}
+            <p className="font-bold pt-1">
+              Merci de votre confiance ! • {settings?.name ? settings.name.split("&")[0].trim() : "Ivoire Pressing Pro"}
+            </p>
           </div>
         </div>
       </div>

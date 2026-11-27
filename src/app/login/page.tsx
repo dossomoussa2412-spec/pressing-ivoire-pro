@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles, Lock, Mail, ArrowRight, ShieldCheck, UserCheck, AlertCircle, Loader2 } from "lucide-react";
 
@@ -10,6 +10,16 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [brand, setBrand] = useState<{ name: string; slogan?: string; logoUrl?: string | null } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.name) setBrand(data);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleLogin = async (e?: React.FormEvent, customEmail?: string, customPass?: string) => {
     if (e) e.preventDefault();
@@ -50,12 +60,22 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         {/* En-tête de marque */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-teal-400 text-white shadow-xl shadow-teal-500/20 mb-4 ring-4 ring-white/10">
-            <Sparkles className="w-8 h-8" />
-          </div>
-          <h1 className="text-3xl font-extrabold text-white tracking-tight">Ivoire Pressing Pro</h1>
+          {brand?.logoUrl ? (
+            <img
+              src={brand.logoUrl}
+              alt="Logo"
+              className="w-20 h-20 rounded-2xl object-cover bg-white shadow-xl shadow-teal-500/20 mb-4 mx-auto ring-4 ring-white/20"
+            />
+          ) : (
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-600 to-teal-400 text-white shadow-xl shadow-teal-500/20 mb-4 ring-4 ring-white/10">
+              <Sparkles className="w-8 h-8" />
+            </div>
+          )}
+          <h1 className="text-3xl font-extrabold text-white tracking-tight">
+            {brand?.name || "Ivoire Pressing Pro"}
+          </h1>
           <p className="text-teal-200/80 text-sm mt-1">
-            Système de Gestion de Pressing & Blanchisserie • Côte d'Ivoire
+            {brand?.slogan || "Système de Gestion de Pressing & Blanchisserie • Côte d'Ivoire"}
           </p>
         </div>
 

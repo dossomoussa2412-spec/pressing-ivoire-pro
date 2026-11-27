@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/navigation";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -9,6 +10,7 @@ import {
   Tag,
   Users,
   Coins,
+  Settings,
   LogOut,
   Sparkles,
   Shield,
@@ -23,6 +25,16 @@ interface SidebarProps {
 export default function Sidebar({ user }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [brand, setBrand] = useState<{ name: string; slogan?: string; logoUrl?: string | null } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.name) setBrand(data);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -72,6 +84,12 @@ export default function Sidebar({ user }: SidebarProps) {
       icon: Coins,
       adminOnly: false,
     },
+    {
+      name: "Paramètres",
+      href: "/parametres",
+      icon: Settings,
+      adminOnly: true,
+    },
   ];
 
   return (
@@ -79,12 +97,24 @@ export default function Sidebar({ user }: SidebarProps) {
       {/* Logo & Marque */}
       <div className="p-5 border-b border-slate-800/80">
         <a href="/dashboard" className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-teal-400 flex items-center justify-center text-white shadow-md shadow-teal-500/20">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="font-extrabold text-base text-white tracking-tight leading-tight">Ivoire Pressing</h1>
-            <p className="text-[11px] text-teal-300/80 font-medium tracking-wide">Élégance & Blanchisserie</p>
+          {brand?.logoUrl ? (
+            <img
+              src={brand.logoUrl}
+              alt="Logo Pressing"
+              className="w-10 h-10 rounded-xl object-cover bg-white shadow-md"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-teal-400 flex items-center justify-center text-white shadow-md shadow-teal-500/20">
+              <Sparkles className="w-5 h-5" />
+            </div>
+          )}
+          <div className="overflow-hidden">
+            <h1 className="font-extrabold text-sm text-white tracking-tight leading-tight truncate">
+              {brand?.name ? brand.name.split("&")[0].trim() : "Ivoire Pressing"}
+            </h1>
+            <p className="text-[10px] text-teal-300/80 font-medium tracking-wide truncate">
+              {brand?.slogan || "Élégance & Blanchisserie"}
+            </p>
           </div>
         </a>
 
