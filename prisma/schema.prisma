@@ -136,8 +136,8 @@ model ParametresPressing {
   city         String?  @default("Abidjan, Côte d'Ivoire")
   phone        String?  @default("+225 07 00 11 22 33")
   altPhone     String?  @default("+225 05 05 44 55 66")
-  ticketFooter String?  @default("1. Délai de garde maximal : 30 jours à compter de la date de retrait estimée.\n2. Tout vêtement non réclamé après 60 jours sera cédé à des œuvres sociales.\n3. Veuillez vérifier vos vêtements lors de la remise. Aucune réclamation après sortie.")
-  logoUrl      String?
+  ticketFooter String?  @default("1. Délai de garde maximal : 30 jours à compter de la date de retrait estimée.\n2. Tout vêtement non réclamé après 60 jours sera cédé à des œuvres sociales.\n3. Veuillez vérifier vos vêtements lors de la remise. Aucune réclamation après sortie.") @db.Text
+  logoUrl      String?  @db.Text
   updatedAt    DateTime @updatedAt
   createdAt    DateTime @default(now())
 }

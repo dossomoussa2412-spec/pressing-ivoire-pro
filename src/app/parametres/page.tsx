@@ -44,6 +44,8 @@ export default function ParametresPage() {
     logoUrl: "",
   });
   const [savingPressing, setSavingPressing] = useState(false);
+  const [compressingLogo, setCompressingLogo] = useState(false);
+  const [logoSizeInfo, setLogoSizeInfo] = useState<string | null>(null);
   const [pressingAlert, setPressingAlert] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Section 2 : Gestion des Utilisateurs
@@ -128,20 +130,89 @@ export default function ParametresPage() {
     }
   }, [activeTab]);
 
-  // Upload d'image convertie en base64
+  // Upload et compression du logo côté client avec Canvas
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      alert("Le fichier est trop volumineux. Veuillez choisir une image de moins de 2 Mo.");
+    // Réinitialiser le champ input pour autoriser à resélectionner la même image
+    e.target.value = "";
+
+    if (!file.type.startsWith("image/")) {
+      alert("Veuillez sélectionner un fichier image valide (PNG, JPG, WebP, etc.).");
       return;
     }
 
+    setCompressingLogo(true);
+    setPressingAlert(null);
+
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setPressingForm((prev) => ({ ...prev, logoUrl: reader.result as string }));
+    reader.onerror = () => {
+      setCompressingLogo(false);
+      alert("Impossible de lire le fichier image sélectionné.");
     };
+
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onerror = () => {
+        setCompressingLogo(false);
+        alert("Impossible de charger l'image pour le traitement.");
+      };
+
+      img.onload = () => {
+        try {
+          const MAX_SIZE = 200;
+          let width = img.width;
+          let height = img.height;
+
+          // Conserver les proportions avec un max de 200px
+          if (width > height) {
+            if (width > MAX_SIZE) {
+              height = Math.round((height * MAX_SIZE) / width);
+              width = MAX_SIZE;
+            }
+          } else {
+            if (height > MAX_SIZE) {
+              width = Math.round((width * MAX_SIZE) / height);
+              height = MAX_SIZE;
+            }
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            throw new Error("Erreur d'initialisation du contexte canvas 2D");
+          }
+
+          // Fond blanc pour éviter un fond noir si le PNG d'origine contient de la transparence
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+
+          // Dessiner l'image redimensionnée
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Compression JPEG qualité 0.7 (taille réduite à ~15-40 Ko)
+          const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.7);
+
+          // Calculer et afficher la taille approximative
+          const approxKb = Math.round((compressedDataUrl.length * 3) / 4 / 1024);
+          setLogoSizeInfo(`${width}x${height}px (~${approxKb} Ko)`);
+
+          setPressingForm((prev) => ({ ...prev, logoUrl: compressedDataUrl }));
+        } catch (err: any) {
+          console.error("Erreur compression logo:", err);
+          alert("Erreur lors de la compression de l'image : " + (err.message || "inconnue"));
+        } finally {
+          setCompressingLogo(false);
+        }
+      };
+
+      img.src = event.target?.result as string;
+    };
+
     reader.readAsDataURL(file);
   };
 
@@ -158,8 +229,20 @@ export default function ParametresPage() {
         body: JSON.stringify(pressingForm),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erreur de sauvegarde");
+      let data: any = {};
+      const responseText = await res.text();
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch (jsonErr) {
+        console.error("Erreur de parsing JSON réponse serveur:", jsonErr, responseText);
+        throw new Error(
+          `Réponse inattendue du serveur (${res.status} ${res.statusText}). Veuillez réessayer.`
+        );
+      }
+
+      if (!res.ok) {
+        throw new Error(data.error || `Erreur de sauvegarde (${res.status})`);
+      }
 
       setPressingAlert({
         type: "success",
@@ -167,7 +250,8 @@ export default function ParametresPage() {
       });
       setTimeout(() => setPressingAlert(null), 4000);
     } catch (err: any) {
-      setPressingAlert({ type: "error", text: err.message || "Erreur" });
+      console.error("Erreur enregistrement pressing:", err);
+      setPressingAlert({ type: "error", text: err.message || "Erreur lors de la sauvegarde" });
     } finally {
       setSavingPressing(false);
     }
@@ -370,9 +454,16 @@ export default function ParametresPage() {
             <form onSubmit={handleSavePressing} className="space-y-5">
               {/* Logo du Pressing */}
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-                <label className="text-xs font-bold text-slate-800 block">
-                  Logo de l'Établissement (Affiché en haut du menu et sur les reçus)
-                </label>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <label className="text-xs font-bold text-slate-800 block">
+                    Logo de l'Établissement (Affiché en haut du menu et sur les reçus)
+                  </label>
+                  {logoSizeInfo && (
+                    <span className="text-[11px] font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
+                      ✓ Optimisé : {logoSizeInfo}
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center gap-4 flex-wrap">
                   {pressingForm.logoUrl ? (
                     <div className="relative group">
@@ -383,7 +474,10 @@ export default function ParametresPage() {
                       />
                       <button
                         type="button"
-                        onClick={() => setPressingForm((prev) => ({ ...prev, logoUrl: "" }))}
+                        onClick={() => {
+                          setPressingForm((prev) => ({ ...prev, logoUrl: "" }));
+                          setLogoSizeInfo(null);
+                        }}
                         className="absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-full p-1 shadow-md hover:bg-red-700 transition"
                         title="Supprimer le logo"
                       >
@@ -399,21 +493,37 @@ export default function ParametresPage() {
 
                   <div className="space-y-2 flex-1 min-w-[240px]">
                     <div className="flex items-center gap-2">
-                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold rounded-xl shadow-xs transition">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Téléverser une image (PNG / JPG)</span>
+                      <label className={`cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold rounded-xl shadow-xs transition ${compressingLogo ? "opacity-60 cursor-not-allowed" : ""}`}>
+                        {compressingLogo ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-600" />
+                            <span>Optimisation du logo...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-3.5 h-3.5 text-teal-600" />
+                            <span>Téléverser un logo (PNG / JPG)</span>
+                          </>
+                        )}
                         <input
                           type="file"
                           accept="image/*"
+                          disabled={compressingLogo}
                           onChange={handleLogoUpload}
                           className="hidden"
                         />
                       </label>
                     </div>
+                    <p className="text-[11px] text-slate-500">
+                      Redimensionnement automatique en 200px max et compression JPEG optimisée (~15-40 Ko) pour un affichage ultrarapide.
+                    </p>
                     <input
                       type="text"
                       value={pressingForm.logoUrl}
-                      onChange={(e) => setPressingForm({ ...pressingForm, logoUrl: e.target.value })}
+                      onChange={(e) => {
+                        setPressingForm({ ...pressingForm, logoUrl: e.target.value });
+                        setLogoSizeInfo(null);
+                      }}
                       placeholder="Ou collez l'URL d'une image en ligne (https://...)"
                       className="w-full py-1.5 px-3 bg-white border border-slate-200 rounded-lg text-xs"
                     />
