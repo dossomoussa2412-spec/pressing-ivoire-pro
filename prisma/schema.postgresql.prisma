@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("CAISSIER") // "ADMIN" ou "CAISSIER"
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders       Order[]
+  payments     Payment[]
+  cashSessions CashSession[]
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  fullName  String
+  phone     String   @unique
+  altPhone  String?
+  address   String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+}
+
+model ServiceItem {
+  id             String   @id @default(cuid())
+  name           String
+  category       String   @default("MIXTE") // HOMME, FEMME, TRADITIONNEL, MAISON, DIVERS
+  defaultService String   @default("LAVAGE_REPASSAGE")
+  priceStandard  Int      // En FCFA (ex: 2500)
+  priceExpress   Int      // En FCFA (ex: 3750)
+  delayHours     Int      @default(48)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id                  String    @id @default(cuid())
+  ticketNumber        String    @unique // Ex: PRS-2026-0001
+  customerId          String
+  customer            Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User      @relation(fields: [userId], references: [id])
+  status              String    @default("DEPOSE") // DEPOSE, EN_LAVAGE, EN_REPASSAGE, PRET, LIVRE, ANNULE
+  isExpress           Boolean   @default(false)
+  totalAmount         Int       // Montant total net en FCFA
+  discountAmount      Int       @default(0)
+  paidAmount          Int       @default(0)
+  remainingAmount     Int       @default(0)
+  depositDate         DateTime  @default(now())
+  estimatedPickupDate DateTime
+  actualPickupDate    DateTime?
+  generalNotes        String?
+  paymentStatus       String    @default("IMPAYE") // IMPAYE, ACOMPTE, SOLDE
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  items    OrderItem[]
+  payments Payment[]
+}
+
+model OrderItem {
+  id             String       @id @default(cuid())
+  orderId        String
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  serviceItemId  String?
+  serviceItem    ServiceItem? @relation(fields: [serviceItemId], references: [id], onDelete: SetNull)
+  itemName       String
+  serviceType    String       @default("LAVAGE_REPASSAGE")
+  quantity       Int          @default(1)
+  unitPrice      Int
+  totalPrice     Int
+  color          String?
+  conditionNotes String?
+  status         String       @default("EN_ATTENTE")
+  createdAt      DateTime     @default(now())
+}
+
+model Payment {
+  id             String       @id @default(cuid())
+  orderId        String
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  cashSessionId  String?
+  cashSession    CashSession? @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+  amount         Int          // En FCFA
+  paymentMethod  String       // ESPECES, WAVE, ORANGE_MONEY, MTN_MOMO, MOOV_MONEY, CARTE_VIREMENT
+  paymentType    String       @default("TOTAL_DEPOT") // TOTAL_DEPOT, ACOMPTE, SOLDE
+  transactionRef String?
+  notes          String?
+  createdAt      DateTime     @default(now())
+}
+
+model CashSession {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id])
+  openingAmount  Int       @default(0)
+  closingAmount  Int?
+  expectedAmount Int?
+  difference     Int?
+  openedAt       DateTime  @default(now())
+  closedAt       DateTime?
+  status         String    @default("OUVERTE") // OUVERTE, CLOTUREE
+  notes          String?
+  createdAt      DateTime  @default(now())
+
+  payments Payment[]
+}
