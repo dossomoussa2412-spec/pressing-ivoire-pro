@@ -558,11 +558,14 @@ export default function CommandeDetailPage() {
           {/* En-tête Pressing */}
           <div className="text-center pb-3 border-b border-black">
             {settings?.logoUrl && (
-              <img
-                src={settings.logoUrl}
-                alt="Logo Pressing"
-                className="w-14 h-14 mx-auto mb-1.5 object-contain"
-              />
+              <div className="flex justify-center mb-1.5">
+                <img
+                  src={settings.logoUrl}
+                  alt="Logo Pressing"
+                  className="max-h-12 max-w-[120px] object-contain block mx-auto print:block"
+                  style={{ maxHeight: "48px" }}
+                />
+              </div>
             )}
             <h2 className="text-sm font-black uppercase">
               {settings?.name || "PRESSING ÉLÉGANCE CI"}

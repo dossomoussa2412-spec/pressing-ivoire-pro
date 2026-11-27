@@ -26,6 +26,7 @@ import {
 
 export default function CaissePage() {
   const [data, setData] = useState<any | null>(null);
+  const [settings, setSettings] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Ouverture de session
@@ -42,10 +43,17 @@ export default function CaissePage() {
   const fetchCaisseData = async () => {
     try {
       setLoading(true);
-      const res = await fetch("/api/caisse");
-      if (res.ok) {
-        const json = await res.json();
+      const [caisseRes, settingsRes] = await Promise.all([
+        fetch("/api/caisse"),
+        fetch("/api/settings"),
+      ]);
+      if (caisseRes.ok) {
+        const json = await caisseRes.json();
         setData(json);
+      }
+      if (settingsRes.ok) {
+        const sData = await settingsRes.json();
+        setSettings(sData);
       }
     } catch (e) {
       console.error(e);
@@ -154,6 +162,15 @@ export default function CaissePage() {
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Actualiser</span>
+            </button>
+
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-xs transition"
+              title="Imprimer le bordereau de clôture (format 80mm)"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Imprimer Bordereau</span>
             </button>
 
             {isSessionOpen ? (
@@ -526,9 +543,31 @@ export default function CaissePage() {
         {/* BORDEREAU DE CLÔTURE IMPRIMABLE */}
         <div className="hidden print:block print-area max-w-[80mm] mx-auto text-black font-mono text-[11px] leading-tight">
           <div className="text-center pb-2 border-b border-black">
-            <h2 className="text-sm font-black uppercase">PRESSING ÉLÉGANCE CI</h2>
-            <p className="text-[10px]">BORDEREAU DE CLÔTURE DE CAISSE</p>
-            <p className="text-[10px]">{formatDateCI(new Date(), true)}</p>
+            {settings?.logoUrl && (
+              <div className="flex justify-center mb-1.5">
+                <img
+                  src={settings.logoUrl}
+                  alt="Logo Pressing"
+                  className="max-h-12 max-w-[120px] object-contain block mx-auto print:block"
+                  style={{ maxHeight: "48px" }}
+                />
+              </div>
+            )}
+            <h2 className="text-sm font-black uppercase tracking-tight">
+              {settings?.name || "PRESSING ÉLÉGANCE CI"}
+            </h2>
+            {settings?.slogan && (
+              <p className="text-[9px] text-slate-700 leading-none mb-0.5">{settings.slogan}</p>
+            )}
+            <p className="text-[10px] font-bold uppercase mt-1">BORDEREAU DE CLÔTURE DE CAISSE</p>
+            <p className="text-[9px] text-slate-600">
+              {settings?.address || "Cocody Angré 8ème Tranche"}
+              {settings?.city ? `, ${settings.city}` : ""}
+            </p>
+            {settings?.phone && (
+              <p className="text-[9px] text-slate-600">Tél : {settings.phone}</p>
+            )}
+            <p className="text-[10px] mt-0.5 font-bold">{formatDateCI(new Date(), true)}</p>
           </div>
 
           <div className="py-2 border-b border-black text-[11px] space-y-1">
